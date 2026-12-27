@@ -1,9 +1,6 @@
 
 const fs = require('fs');
 
-const gradlePath = 'android/app/build.gradle';
-const manifestPath = 'android/app/src/main/AndroidManifest.xml';
-
 function read(path) {
     if (!fs.existsSync(path)) {
         throw new Error('Arquivo não encontrado: ' + path);
@@ -15,7 +12,52 @@ function write(path, content) {
     fs.writeFileSync(path, content, 'utf8');
 }
 
-// 1. Adiciona o SDK ao Gradle
+function replaceRequired(content, pattern, replacement, label) {
+    if (!pattern.test(content)) {
+        throw new Error('Não foi possível atualizar: ' + label);
+    }
+    return content.replace(pattern, replacement);
+}
+
+// 1. Atualiza a versão do Android
+let variables = read('android/variables.gradle');
+
+variables = replaceRequired(
+    variables,
+    /compileSdkVersion\s*=\s*\d+/,
+    'compileSdkVersion = 36',
+    'compileSdkVersion'
+);
+
+write('android/variables.gradle', variables);
+
+// 2. Atualiza o Android Gradle Plugin
+let rootGradle = read('android/build.gradle');
+
+rootGradle = replaceRequired(
+    rootGradle,
+    /com\.android\.tools\.build:gradle:[\d.]+/,
+    'com.android.tools.build:gradle:8.9.1',
+    'Android Gradle Plugin'
+);
+
+write('android/build.gradle', rootGradle);
+
+// 3. Atualiza o Gradle Wrapper
+const wrapperPath = 'android/gradle/wrapper/gradle-wrapper.properties';
+let wrapper = read(wrapperPath);
+
+wrapper = replaceRequired(
+    wrapper,
+    /gradle-[\d.]+-(all|bin)\.zip/,
+    'gradle-8.11.1-all.zip',
+    'Gradle Wrapper'
+);
+
+write(wrapperPath, wrapper);
+
+// 4. Adiciona o SDK Start.io
+const gradlePath = 'android/app/build.gradle';
 let gradle = read(gradlePath);
 
 if (!gradle.includes('com.startapp:inapp-sdk')) {
@@ -52,7 +94,8 @@ if (!gradle.includes('com.startapp:inapp-sdk')) {
 
 write(gradlePath, gradle);
 
-// 2. Configura o AndroidManifest
+// 5. Configura permissões e App ID
+const manifestPath = 'android/app/src/main/AndroidManifest.xml';
 let manifest = read(manifestPath);
 
 const permissions = [
@@ -63,12 +106,11 @@ const permissions = [
 
 for (const permission of permissions) {
     if (!manifest.includes('android:name="' + permission + '"')) {
-        manifest = manifest.replace(
-            '<manifest',
-            '<manifest'
-        );
-
         const end = manifest.indexOf('>', manifest.indexOf('<manifest'));
+
+        if (end < 0) {
+            throw new Error('Tag manifest inválida');
+        }
 
         manifest =
             manifest.slice(0, end + 1) +
@@ -77,7 +119,6 @@ for (const permission of permissions) {
     }
 }
 
-// 3. Insere o ID da Start.io
 const appId = '211606789';
 
 if (!manifest.includes('com.startapp.sdk.APPLICATION_ID')) {
@@ -96,5 +137,4 @@ if (!manifest.includes('com.startapp.sdk.APPLICATION_ID')) {
 
 write(manifestPath, manifest);
 
-console.log('Start.io SDK e App ID configurados.');
-
+console.log('Start.io configurada com Android API 36.');
