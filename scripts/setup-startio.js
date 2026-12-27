@@ -19,7 +19,7 @@ function replaceRequired(content, pattern, replacement, label) {
     return content.replace(pattern, replacement);
 }
 
-// 1. Atualiza a versão do Android
+// 1. Atualiza as versões mínimas e de compilação do Android
 let variables = read('android/variables.gradle');
 
 variables = replaceRequired(
@@ -27,6 +27,13 @@ variables = replaceRequired(
     /compileSdkVersion\s*=\s*\d+/,
     'compileSdkVersion = 36',
     'compileSdkVersion'
+);
+
+variables = replaceRequired(
+    variables,
+    /minSdkVersion\s*=\s*\d+/,
+    'minSdkVersion = 23',
+    'minSdkVersion'
 );
 
 write('android/variables.gradle', variables);
@@ -137,4 +144,4 @@ if (!manifest.includes('com.startapp.sdk.APPLICATION_ID')) {
 
 write(manifestPath, manifest);
 
-console.log('Start.io configurada com Android API 36.');
+console.log('Start.io configurada. Android mínimo: API 23.');
