@@ -1,0 +1,171 @@
+S.xp = S.xp || 0; S.xpLog = S.xpLog || {}; S.chest = S.chest || {}; S.mood2 = S.mood2 || {}; S.steps = S.steps || []; S.focus = S.focus || 0;
+if (!S.theme) S.theme = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+const NAMES = ['Iniciante','Persistente','Focado','Imparável','Mestre'];
+const lvl = () => Math.floor(S.xp / 100) + 1;
+
+const tb = document.createElement('button');
+tb.className = 'theme';
+document.body.appendChild(tb);
+function applyTheme(){
+  document.documentElement.setAttribute('data-theme', S.theme);
+  const m = document.querySelector('meta[name=theme-color]');
+  if (m) m.content = S.theme === 'dark' ? '#0f1220' : '#f6f7fb';
+  tb.textContent = S.theme === 'dark' ? '☀️' : '🌙';
+}
+tb.onclick = () => { S.theme = S.theme === 'dark' ? 'light' : 'dark'; save(); applyTheme(); };
+
+const cv = document.createElement('div');
+cv.className = 'cover';
+cv.style.backgroundImage = 'url(capa.png),linear-gradient(160deg,#5b6cff,#8b5bff)';
+cv.innerHTML = '<div style="font-size:72px">🎯</div><h1>Meta Cumprida 2027</h1><p>Seu ano começa agora</p>';
+document.body.appendChild(cv);
+setTimeout(() => cv.classList.add('off'), 1800);
+setTimeout(() => cv.remove(), 2600);
+
+function confetti(){
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  const cols = ['#5b6cff','#22c55e','#f59e0b','#ec4899','#06b6d4'];
+  for (let i = 0; i < 44; i++) {
+    const p = document.createElement('i');
+    p.style.left = Math.random() * 100 + '%';
+    p.style.background = cols[i % cols.length];
+    p.style.animationDelay = Math.random() * .5 + 's';
+    box.appendChild(p);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 2600);
+}
+function addXP(n){
+  const before = lvl();
+  S.xp += n; save();
+  return lvl() > before;
+}
+function fmt(s){ return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+BADGES.push(
+  {id:'lv5', e:'⭐', n:'Nível 5', ok:() => S.xp >= 400},
+  {id:'f5', e:'⏱️', n:'5 focos feitos', ok:() => S.focus >= 5},
+  {id:'chest', e:'🎁', n:'Primeiro baú', ok:() => Object.keys(S.chest).length >= 1}
+);
+
+acts.mission = function(){
+  const k = dk();
+  S.log[k] = !S.log[k];
+  let msg = '';
+  if (S.log[k] && !S.xpLog['m' + k]) {
+    S.xpLog['m' + k] = 1;
+    msg = addXP(20) ? 'Subiu para o nível ' + lvl() + '! 🚀' : 'Missão cumprida! +20 XP 🔥';
+    confetti();
+  }
+  save(); checkBadges(); render();
+  if (msg) toast(msg);
+};
+const oWin = acts.addWin;
+acts.addWin = function(a){
+  const n = S.wins.length;
+  oWin(a);
+  if (S.wins.length > n) addXP(10);
+};
+const oGoal = acts.toggleGoal;
+acts.toggleGoal = function(el){
+  const g = S.goals.find(x => x.id == el.dataset.id);
+  const was = g.done;
+  oGoal(el);
+  if (!was && g.done && !S.xpLog['g' + g.id]) {
+    S.xpLog['g' + g.id] = 1;
+    addXP(50); confetti(); render();
+    toast('Meta concluída! +50 XP 🚀');
+  }
+};
+acts.chest = function(){
+  const k = dk();
+  if (S.chest[k] || !S.log[k]) return;
+  const r = [['+10 XP',10],['+15 XP',15],['+25 XP',25],['+40 XP, que sorte!',40]][Math.floor(Math.random() * 4)];
+  S.chest[k] = r[0];
+  addXP(r[1]); confetti(); checkBadges(); render();
+  toast('Baú aberto: ' + r[0] + ' 🎁');
+};
+acts.moodDay = function(el){
+  const v = +el.dataset.v;
+  S.mood2[dk()] = v; save(); render();
+  toast(['Dia pesado. Faça só o plano B e já vale.','Tudo bem. Um passo pequeno resolve.','Dia normal também constrói resultado.','Que bom! Aproveite o embalo.','Uau! Dia de bater meta!'][v - 1]);
+};
+
+let ft = null;
+function tickF(){
+  if (!ft) return;
+  const left = Math.max(0, Math.round((ft.end - Date.now()) / 1000));
+  const e = document.querySelector('#ftime');
+  if (e) e.textContent = fmt(left);
+  if (left <= 0) {
+    clearInterval(ft.id); ft = null;
+    S.focus++; addXP(15); confetti(); checkBadges(); render();
+    toast('Foco concluído! +15 XP 💪');
+  }
+}
+acts.focus = function(el){
+  if (ft) return;
+  const min = +el.dataset.m;
+  ft = {end: Date.now() + min * 60000, min};
+  ft.id = setInterval(tickF, 1000);
+  render();
+};
+acts.stopFocus = function(){ if (ft) { clearInterval(ft.id); ft = null; render(); } };
+
+acts.addStep = function(){
+  const el = document.querySelector('#stepInp');
+  const v = el ? el.value.trim() : '';
+  if (!v) return;
+  S.steps.push({id: Date.now(), t: v, done: false});
+  save(); render();
+};
+acts.toggleStep = function(el){
+  const s = S.steps.find(x => x.id == el.dataset.id);
+  if (!s) return;
+  s.done = !s.done;
+  if (s.done && !S.xpLog['s' + s.id]) { S.xpLog['s' + s.id] = 1; addXP(10); toast('Passo feito! +10 XP ✅'); }
+  save(); render();
+};
+acts.delStep = function(el){
+  S.steps = S.steps.filter(x => x.id != el.dataset.id);
+  save(); render();
+};
+
+const oHome = views.home;
+views.home = function(){
+  const today = dk();
+  const xpIn = S.xp % 100;
+  const level = '<div class="card"><div class="row"><div class="big">⭐ ' + lvl() + '</div><div class="grow"><b>' + NAMES[Math.min(lvl() - 1, 4)] + '</b><p class="small" style="margin:0">' + xpIn + ' / 100 XP para o próximo nível</p></div></div><div class="bar" style="margin-top:12px"><b style="width:' + xpIn + '%"></b></div></div>';
+  let week = '<div class="card"><b>Sua semana</b><div class="row center" style="gap:10px;margin-top:12px">';
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const on = !!S.log[dk(d)];
+    week += '<div><div class="small">' + 'DSTQQSS'[d.getDay()] + '</div><div style="width:32px;height:32px;border-radius:50%;margin-top:4px;display:flex;align-items:center;justify-content:center;color:#fff;background:' + (on ? 'var(--grn)' : 'var(--line)') + '">' + (on ? '✓' : '') + '</div></div>';
+  }
+  week += '</div></div>';
+  let chest;
+  if (S.chest[today]) chest = '<div class="card amber"><b>🎁 Baú de hoje: ' + esc(S.chest[today]) + '</b></div>';
+  else if (S.log[today]) chest = '<div class="card amber"><b>Você ganhou um baú surpresa!</b><button class="btn" data-act="chest">Abrir baú 🎁</button></div>';
+  else chest = '<div class="card"><p style="margin:0">Cumpra a missão de hoje para abrir um baú surpresa 🎁</p></div>';
+  let mood = '<div class="card"><b>Como você está hoje?</b><div class="row center" style="margin-top:12px;gap:8px">';
+  ['😞','😕','😐','🙂','🤩'].forEach((e, i) => {
+    mood += '<button class="btn ghost" style="margin:0;padding:12px;' + (S.mood2[today] === i + 1 ? 'outline:2px solid var(--pri)' : '') + '" data-act="moodDay" data-v="' + (i + 1) + '">' + e + '</button>';
+  });
+  mood += '</div></div>';
+  let focus = '<div class="card"><b>Modo foco</b>';
+  if (ft) focus += '<div class="big" id="ftime" style="margin:12px 0">' + fmt(Math.max(0, Math.round((ft.end - Date.now()) / 1000))) + '</div><p class="small">Deixe o celular de lado e faça sua meta.</p><button class="link" data-act="stopFocus">Cancelar</button>';
+  else focus += '<p class="small">Escolha um tempo e foque na meta. Ganhe 15 XP ao terminar.</p><div class="row center" style="gap:8px">' + [5, 10, 25].map(m => '<button class="btn ghost" style="margin:0" data-act="focus" data-m="' + m + '">' + m + ' min</button>').join('') + '</div>';
+  focus += '</div>';
+  return oHome() + level + week + chest + mood + focus;
+};
+
+const oGoals = views.goals;
+views.goals = function(){
+  const list = S.steps.length ? S.steps.map(s => '<div class="row" style="margin-bottom:12px"><button class="check ' + (s.done ? 'on' : '') + '" data-act="toggleStep" data-id="' + s.id + '">' + (s.done ? '✓' : '') + '</button><div class="grow ' + (s.done ? 'done' : '') + '">' + esc(s.t) + '</div><button class="link" data-act="delStep" data-id="' + s.id + '">Apagar</button></div>').join('') : '<p>Quebre sua meta em passos pequenos. Cada passo feito dá 10 XP.</p>';
+  return oGoals() + '<h2>Passos pequenos</h2><div class="card">' + list + '<input id="stepInp" placeholder="Novo passo"><button class="btn" data-act="addStep">Adicionar passo</button></div>';
+};
+
+applyTheme();
+render();
+checkBadges();
