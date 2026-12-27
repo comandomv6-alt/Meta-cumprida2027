@@ -1,1 +1,6 @@
-
+{
+  "appId": "com.metacumprida.app",
+  "appName": "Meta Cumprida 2027",
+  "webDir": "www",
+  "backgroundColor": "#ffffff"
+}
