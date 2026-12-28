@@ -1,15 +1,17 @@
 
 const fs = require('fs');
+const path = require('path');
 
-function read(path) {
-    if (!fs.existsSync(path)) {
-        throw new Error('Arquivo não encontrado: ' + path);
+function read(file) {
+    if (!fs.existsSync(file)) {
+        throw new Error('Arquivo não encontrado: ' + file);
     }
-    return fs.readFileSync(path, 'utf8');
+    return fs.readFileSync(file, 'utf8');
 }
 
-function write(path, content) {
-    fs.writeFileSync(path, content, 'utf8');
+function write(file, content) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content, 'utf8');
 }
 
 function replaceRequired(content, pattern, replacement, label) {
@@ -19,7 +21,10 @@ function replaceRequired(content, pattern, replacement, label) {
     return content.replace(pattern, replacement);
 }
 
-// 1. Atualiza as versões mínimas e de compilação do Android
+const appId = '211606789';
+const packageName = 'com.metacumprida.app';
+
+// 1. Configura versões do Android
 let variables = read('android/variables.gradle');
 
 variables = replaceRequired(
@@ -38,7 +43,7 @@ variables = replaceRequired(
 
 write('android/variables.gradle', variables);
 
-// 2. Atualiza o Android Gradle Plugin
+// 2. Configura Android Gradle Plugin
 let rootGradle = read('android/build.gradle');
 
 rootGradle = replaceRequired(
@@ -50,7 +55,7 @@ rootGradle = replaceRequired(
 
 write('android/build.gradle', rootGradle);
 
-// 3. Atualiza o Gradle Wrapper
+// 3. Configura Gradle Wrapper
 const wrapperPath = 'android/gradle/wrapper/gradle-wrapper.properties';
 let wrapper = read(wrapperPath);
 
@@ -63,7 +68,7 @@ wrapper = replaceRequired(
 
 write(wrapperPath, wrapper);
 
-// 4. Adiciona o SDK Start.io
+// 4. Adiciona dependência Start.io
 const gradlePath = 'android/app/build.gradle';
 let gradle = read(gradlePath);
 
@@ -101,7 +106,7 @@ if (!gradle.includes('com.startapp:inapp-sdk')) {
 
 write(gradlePath, gradle);
 
-// 5. Configura permissões e App ID
+// 5. Configura permissões e identificação do SDK
 const manifestPath = 'android/app/src/main/AndroidManifest.xml';
 let manifest = read(manifestPath);
 
@@ -126,9 +131,14 @@ for (const permission of permissions) {
     }
 }
 
-const appId = '211606789';
+const metadata = '<meta-data android:name="com.startapp.sdk.APPLICATION_ID" android:value="' + appId + '" />';
 
-if (!manifest.includes('com.startapp.sdk.APPLICATION_ID')) {
+if (manifest.includes('com.startapp.sdk.APPLICATION_ID')) {
+    manifest = manifest.replace(
+        /<meta-data\b(?=[^>]*com\.startapp\.sdk\.APPLICATION_ID)[^>]*\/>/,
+        metadata
+    );
+} else {
     const application = manifest.match(/<application\b[^>]*>/);
 
     if (!application) {
@@ -137,11 +147,158 @@ if (!manifest.includes('com.startapp.sdk.APPLICATION_ID')) {
 
     manifest = manifest.replace(
         application[0],
-        application[0] +
-        '\n        <meta-data android:name="com.startapp.sdk.APPLICATION_ID" android:value="' + appId + '" />'
+        application[0] + '\n        ' + metadata
     );
 }
 
 write(manifestPath, manifest);
 
-console.log('Start.io configurada. Android mínimo: API 23.');
+// 6. Cria a atividade Android com a integração Start.io
+const javaPath = 'android/app/src/main/java/' +
+    packageName.replace(/\./g, '/') +
+    '/MainActivity.java';
+
+const javaCode = `package ${packageName};
+
+import android.os.Bundle;
+import android.util.Log;
+import android.webkit.JavascriptInterface;
+
+import com.getcapacitor.BridgeActivity;
+import com.startapp.sdk.adsbase.Ad;
+import com.startapp.sdk.adsbase.StartAppAd;
+import com.startapp.sdk.adsbase.StartAppSDK;
+import com.startapp.sdk.adsbase.adlisteners.AdDisplayListener;
+import com.startapp.sdk.adsbase.adlisteners.AdEventListener;
+
+public class MainActivity extends BridgeActivity {
+
+    private static final String TAG = "StartIoIntegration";
+
+    private StartAppAd interstitial;
+    private boolean adReady = false;
+    private boolean adLoading = false;
+    private boolean showWhenReady = false;
+    private boolean adShowing = false;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        StartAppSDK.init(this, "${appId}", false);
+        super.onCreate(savedInstanceState);
+
+        getBridge().getWebView().addJavascriptInterface(
+            new StartIoBridge(),
+            "StartIoNative"
+        );
+
+        interstitial = new StartAppAd(this);
+        loadInterstitial();
+    }
+
+    private void loadInterstitial() {
+        if (adLoading || adReady || isFinishing()) {
+            return;
+        }
+
+        adLoading = true;
+
+        interstitial.loadAd(new AdEventListener() {
+            @Override
+            public void onReceiveAd(Ad ad) {
+                runOnUiThread(() -> {
+                    adLoading = false;
+                    adReady = true;
+                    Log.d(TAG, "Anúncio carregado.");
+
+                    if (showWhenReady) {
+                        showLoadedInterstitial();
+                    }
+                });
+            }
+
+            @Override
+            public void onFailedToReceiveAd(Ad ad) {
+                runOnUiThread(() -> {
+                    adLoading = false;
+                    adReady = false;
+                    Log.w(TAG, "Não foi possível carregar o anúncio.");
+                });
+            }
+        });
+    }
+
+    private void requestInterstitial() {
+        if (isFinishing() || adShowing) {
+            return;
+        }
+
+        showWhenReady = true;
+
+        if (adReady) {
+            showLoadedInterstitial();
+        } else if (!adLoading) {
+            loadInterstitial();
+        }
+    }
+
+    private void showLoadedInterstitial() {
+        if (!adReady || adShowing || isFinishing()) {
+            return;
+        }
+
+        adReady = false;
+        showWhenReady = false;
+        adShowing = true;
+
+        try {
+            interstitial.showAd(new AdDisplayListener() {
+                @Override
+                public void adDisplayed(Ad ad) {
+                    Log.d(TAG, "Anúncio exibido.");
+                }
+
+                @Override
+                public void adHidden(Ad ad) {
+                    runOnUiThread(() -> {
+                        adShowing = false;
+                        interstitial = new StartAppAd(MainActivity.this);
+                        loadInterstitial();
+                    });
+                }
+
+                @Override
+                public void adClicked(Ad ad) {
+                    Log.d(TAG, "Anúncio clicado.");
+                }
+
+                @Override
+                public void adNotDisplayed(Ad ad) {
+                    runOnUiThread(() -> {
+                        adShowing = false;
+                        interstitial = new StartAppAd(MainActivity.this);
+                        loadInterstitial();
+                    });
+                }
+            });
+        } catch (Exception e) {
+            Log.e(TAG, "Erro ao exibir anúncio.", e);
+            adShowing = false;
+            interstitial = new StartAppAd(this);
+            loadInterstitial();
+        }
+    }
+
+    private class StartIoBridge {
+        @JavascriptInterface
+        public void showInterstitial() {
+            runOnUiThread(() -> requestInterstitial());
+        }
+    }
+}
+`;
+
+write(javaPath, javaCode);
+
+console.log('Start.io configurada com integração nativa.');
+console.log('App ID: ' + appId);
+console.log('Atividade criada: ' + javaPath);
