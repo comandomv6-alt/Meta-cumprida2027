@@ -183,7 +183,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        StartAppSDK.init(this, "${appId}", false);
+        StartAppSDK.init(this, "211606789");
         super.onCreate(savedInstanceState);
 
         getBridge().getWebView().addJavascriptInterface(
