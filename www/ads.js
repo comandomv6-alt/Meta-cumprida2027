@@ -28,13 +28,12 @@
     count++;
     localStorage.setItem(COUNT_KEY, String(count));
 
-    if (count >= 1) {
+    if (count >= 4) {
       count = 0;
       localStorage.setItem(COUNT_KEY, '0');
       pendingAd = true;
     }
 
-    if (!window.StartIoNative) toast('Anúncio: a ponte com o Android não carregou.');
     requestAd();
   };
 
