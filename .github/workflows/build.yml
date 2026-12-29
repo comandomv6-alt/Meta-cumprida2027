@@ -8,7 +8,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Baixar repositório
@@ -54,6 +54,7 @@ jobs:
       - name: Aplicar ícone
         run: |
           test -f assets/icon.png || { echo "Falta o arquivo assets/icon.png"; exit 1; }
+          command -v convert || { sudo apt-get update; sudo apt-get install -y imagemagick; }
           RES=android/app/src/main/res
           for item in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
             IFS=: read -r d small big <<< "$item"
