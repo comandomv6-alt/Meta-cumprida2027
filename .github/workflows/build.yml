@@ -31,6 +31,14 @@ jobs:
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
 
+      - name: Usar assinatura fixa
+        env:
+          KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then echo "::warning::Sem assinatura fixa"; exit 0; fi
+          mkdir -p "$HOME/.android"
+          echo "$KEYSTORE" | base64 -d > "$HOME/.android/debug.keystore"
+
       - name: Instalar dependências
         run: npm install
 
@@ -42,6 +50,19 @@ jobs:
 
       - name: Sincronizar Capacitor
         run: npx cap sync android
+
+      - name: Aplicar ícone
+        run: |
+          test -f assets/icon.png || { echo "Falta o arquivo assets/icon.png"; exit 1; }
+          RES=android/app/src/main/res
+          for item in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
+            IFS=: read -r d small big <<< "$item"
+            art=$((big * 92 / 100))
+            convert assets/icon.png -resize ${small}x${small} $RES/mipmap-$d/ic_launcher.png
+            cp $RES/mipmap-$d/ic_launcher.png $RES/mipmap-$d/ic_launcher_round.png
+            convert assets/icon.png -resize ${art}x${art} -background '#24ad72' -gravity center -extent ${big}x${big} $RES/mipmap-$d/ic_launcher_foreground.png
+          done
+          sed -i 's/#FFFFFF/#24ad72/I' $RES/values/ic_launcher_background.xml
 
       - name: Compilar APK
         run: |
