@@ -184,6 +184,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         StartAppSDK.init(this, "211606789");
+        StartAppSDK.setTestAdsEnabled(true);
         super.onCreate(savedInstanceState);
 
         getBridge().getWebView().addJavascriptInterface(
@@ -191,8 +192,14 @@ public class MainActivity extends BridgeActivity {
             "StartIoNative"
         );
 
+        getBridge().getWebView().reload();
+
         interstitial = new StartAppAd(this);
         loadInterstitial();
+    }
+
+    private void aviso(String texto) {
+        android.widget.Toast.makeText(this, "Anúncio: " + texto, android.widget.Toast.LENGTH_LONG).show();
     }
 
     private void loadInterstitial() {
@@ -209,6 +216,7 @@ public class MainActivity extends BridgeActivity {
                     adLoading = false;
                     adReady = true;
                     Log.d(TAG, "Anúncio carregado.");
+                    aviso("carregado");
 
                     if (showWhenReady) {
                         showLoadedInterstitial();
@@ -222,6 +230,7 @@ public class MainActivity extends BridgeActivity {
                     adLoading = false;
                     adReady = false;
                     Log.w(TAG, "Não foi possível carregar o anúncio.");
+                    aviso("falhou: " + (ad == null ? "sem detalhe" : ad.getErrorMessage()));
                 });
             }
         });
