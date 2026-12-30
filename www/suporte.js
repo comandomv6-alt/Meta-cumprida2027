@@ -13,12 +13,8 @@
       ['Contato', EMAIL]]],
     privacidade: ['Política de Privacidade', [
       ['Quem é responsável', EMPRESA + ', ' + EMAIL],
-      ['Dados que você informa', 'Nome, foto, metas, diário, valores e lembretes ficam salvos no seu aparelho. O app não envia esses dados para um servidor nosso.'],
-      ['Anúncios', 'O app exibe anúncios da Start.io. O serviço de anúncios pode coletar dados do aparelho, como identificador de publicidade, endereço IP e informações de uso, conforme a política de privacidade da própria Start.io.'],
-      ['Seus direitos (LGPD)', 'Você pode pedir confirmação, acesso, correção ou exclusão de dados, informação sobre compartilhamento e revogar consentimento, pelo e-mail ' + EMAIL + '. Os dados do aparelho podem ser apagados em Perfil ou ao desinstalar o app.']]],
-    compra: ['Compra e reembolso', [
-      ['Pagamento', 'A compra é feita pela Kiwify, em pagamento único. Não há assinatura nem cobrança recorrente.'],
-      ['Reembolso', 'Em compras pela internet, você pode desistir em até 7 dias (art. 49 do Código de Defesa do Consumidor) e receber o valor de volta. Peça pela Kiwify ou pelo e-mail ' + EMAIL + '.']]]
+      ['Dados que você informa', 'Nome, foto, metas, diário, valores e lembretes ficam salvos no seu aparelho. Se você criar uma conta, seu e-mail e uma cópia desses dados são guardados no Supabase, em servidor no Brasil, para backup. Sem conta, nada é enviado. Você pode excluir a conta e o backup em Perfil ou pedindo por e-mail.'],
+      ['Seus direitos (LGPD)', 'Você pode pedir confirmação, acesso, correção ou exclusão de dados, informação sobre compartilhamento e revogar consentimento, pelo e-mail ' + EMAIL + '. Os dados do aparelho podem ser apagados em Perfil ou ao desinstalar o app.']]]
   };
   let open = null;
   const profile = views.profile;
