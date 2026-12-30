@@ -109,3 +109,13 @@ nav button.on{background:#edf5f0;color:#087a57}
 .face{border:2px solid #e5efe8;box-shadow:none}
 @media(max-width:360px){.stats{gap:5px}.stats div{font-size:10px;padding:8px 4px}.quick{gap:5px}.quick button{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.card{animation:none}}
+
+
+[data-theme="dark"] .card.blue{background:#1b3026;color:var(--text)}
+[data-theme="dark"] .card.green{background:#1a3025;border-color:#294638}
+[data-theme="dark"] .card.amber{background:#332d1d;border-color:#51472a}
+[data-theme="dark"] .btn.ghost{background:#1b382b;color:#8bd6b1;border-color:#294638}
+[data-theme="dark"] nav button.on{background:#1b382b;color:#8bd6b1}
+[data-theme="dark"] .dash{background:#14583f}
+[data-theme="dark"] .quick button,[data-theme="dark"] .stats div{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.09)}
+[data-theme="dark"] .face{border-color:#294638}
